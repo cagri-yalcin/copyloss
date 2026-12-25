@@ -1,0 +1,199 @@
+[
+ {
+  "name": "restic",
+  "command": "restic backup, then restic restore",
+  "version": "restic 0.16.4",
+  "root": [
+   "sparse"
+  ],
+  "user": [
+   "owner",
+   "capability",
+   "sparse"
+  ]
+ },
+ {
+  "name": "cpio",
+  "command": "find . | cpio -pdm DST",
+  "version": "cpio (GNU cpio) 2.15",
+  "root": [
+   "fraction",
+   "foldertime",
+   "acl",
+   "xattr",
+   "capability",
+   "sparse"
+  ],
+  "user": [
+   "owner",
+   "group",
+   "fraction",
+   "foldertime",
+   "acl",
+   "xattr",
+   "capability",
+   "sparse"
+  ]
+ },
+ {
+  "name": "busybox cp",
+  "command": "busybox cp -a SRC DST",
+  "version": "BusyBox v1.36.1",
+  "root": [
+   "fraction",
+   "acl",
+   "xattr",
+   "capability",
+   "sparse"
+  ],
+  "user": [
+   "owner",
+   "fraction",
+   "acl",
+   "xattr",
+   "capability",
+   "sparse"
+  ]
+ },
+ {
+  "name": "rclone, asked for more",
+  "command": "rclone copy --metadata --links SRC DST",
+  "version": "rclone v1.60.1-DEV",
+  "root": [
+   "empty",
+   "hardlink",
+   "setuid",
+   "setgid",
+   "foldertime",
+   "acl",
+   "capability",
+   "sparse",
+   "pipe"
+  ],
+  "user": [
+   "empty",
+   "hardlink",
+   "setuid",
+   "setgid",
+   "owner",
+   "foldertime",
+   "acl",
+   "capability",
+   "sparse",
+   "pipe"
+  ]
+ },
+ {
+  "name": "rclone",
+  "command": "rclone copy SRC DST",
+  "version": "rclone v1.60.1-DEV",
+  "root": [
+   "empty",
+   "link",
+   "dangling",
+   "hardlink",
+   "mode",
+   "setuid",
+   "setgid",
+   "owner",
+   "group",
+   "foldertime",
+   "acl",
+   "xattr",
+   "capability",
+   "sparse",
+   "pipe"
+  ],
+  "user": [
+   "empty",
+   "link",
+   "dangling",
+   "hardlink",
+   "mode",
+   "setuid",
+   "setgid",
+   "owner",
+   "group",
+   "foldertime",
+   "acl",
+   "xattr",
+   "capability",
+   "sparse",
+   "pipe"
+  ]
+ },
+ {
+  "name": "7-Zip",
+  "command": "7z a a.7z SRC, then 7z x a.7z",
+  "version": "7-Zip 23.01",
+  "root": [
+   "link",
+   "dangling",
+   "hardlink",
+   "mode",
+   "setuid",
+   "setgid",
+   "owner",
+   "group",
+   "fraction",
+   "acl",
+   "xattr",
+   "capability",
+   "sparse",
+   "pipe"
+  ],
+  "user": [
+   "link",
+   "dangling",
+   "hardlink",
+   "mode",
+   "setuid",
+   "setgid",
+   "owner",
+   "group",
+   "fraction",
+   "acl",
+   "xattr",
+   "capability",
+   "sparse",
+   "pipe"
+  ]
+ },
+ {
+  "name": "git",
+  "command": "git commit, then git clone",
+  "version": "git version 2.43.0",
+  "root": [
+   "empty",
+   "hardlink",
+   "mode",
+   "setuid",
+   "setgid",
+   "owner",
+   "group",
+   "time",
+   "fraction",
+   "foldertime",
+   "acl",
+   "xattr",
+   "capability",
+   "pipe"
+  ],
+  "user": [
+   "empty",
+   "hardlink",
+   "mode",
+   "setuid",
+   "setgid",
+   "owner",
+   "group",
+   "time",
+   "fraction",
+   "foldertime",
+   "acl",
+   "xattr",
+   "capability",
+   "pipe"
+  ]
+ }
+]

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CopyLoss: what does your copy command leave behind?</title>
+<meta name="description" content="Paste a cp, rsync, scp, tar or zip command and see what does not arrive in the copy. Checked against the real programs.">
+<meta property="og:title" content="What does your copy command leave behind?">
+<meta property="og:description" content="Paste a cp, rsync, scp, tar or zip command and see what does not arrive in the copy.">
+<meta property="og:image" content="https://cagri-yalcin.github.io/copyloss/card.png">
+<meta property="og:url" content="https://cagri-yalcin.github.io/copyloss/">
+<meta name="twitter:card" content="summary_large_image">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1 3h5l1 2h8v9H1z' fill='%23d9a93a'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/courier-prime.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>What does your copy command leave behind?</h1>
+
+  <form id="ask">
+    <label for="line">Paste a <code>cp</code>, <code>rsync</code>, <code>scp</code>, <code>tar</code> or <code>zip</code> command</label>
+    <input id="line" value="rsync -a photos/ /backup/photos/" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="answer">
+    <fieldset>
+      <legend>Run by</legend>
+      <label><input type="radio" name="who" value="root" checked> root</label>
+      <label><input type="radio" name="who" value="user"> an ordinary user</label>
+    </fieldset>
+    <div class="examples" role="group" aria-label="Examples">
+      <button type="button">cp -r src dst</button>
+      <button type="button">cp -a src dst</button>
+      <button type="button">rsync -avz src/ me@host:/backup/</button>
+      <button type="button">scp -r src host:/backup</button>
+      <button type="button">tar czf a.tgz src</button>
+      <button type="button">zip -r a.zip src</button>
+      <button type="button">cp -a src/* dst</button>
+    </div>
+  </form>
+
+  <p id="answer" role="status"></p>
+
+  <div class="sheets" id="sheets">
+    <section class="folder" aria-labelledby="before">
+      <h2 id="before">The folder</h2>
+      <div class="scroll" tabindex="0" role="group" aria-label="Files in the folder"><table id="source"></table></div>
+    </section>
+    <section class="copy" aria-labelledby="after">
+      <h2 id="after">The copy</h2>
+      <div class="scroll" tabindex="0" role="group" aria-label="Files in the copy"><table id="copy"></table></div>
+    </section>
+  </div>
+
+  <section id="told" aria-labelledby="told-title">
+    <h2 id="told-title">What that means</h2>
+    <dl id="meanings"></dl>
+    <ul id="notes"></ul>
+  </section>
+
+  <section id="better" aria-labelledby="better-title">
+    <h2 id="better-title">Keeps more</h2>
+    <pre id="command" tabindex="0"></pre>
+    <button type="button" id="take">Copy the command</button>
+    <p id="rest"></p>
+  </section>
+
+  <section aria-labelledby="others-title">
+    <h2 id="others-title">Other ways to copy a folder</h2>
+    <p>Each one was run on a real folder holding all <span id="total"></span> things, and the copy was looked at.</p>
+    <div class="scroll" tabindex="0" role="group" aria-label="Table of other programs">
+      <table id="others"><thead><tr><th scope="col">With</th><th scope="col">Lost, run by <span class="who"></span></th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <section aria-labelledby="how-title">
+    <h2 id="how-title">How it knows</h2>
+    <p>The answer is worked out from the options, here in your browser; the command is not sent anywhere. The rules were held against the real programs: thousands of random commands were run on Linux, on a folder with one of everything, as root and as an ordinary user, and every copy was looked at.</p>
+    <p>It counts on Linux on both sides, GNU <code>cp</code> and <code>tar</code>, a disk that can hold all of this (ext4, xfs, btrfs; not FAT or most network shares) and the usual umask of 022. An option it does not know gets no answer.</p>
+    <p>To count what is in a folder of yours, or to try any other program, use the <a href="https://github.com/cagri-yalcin/copyloss">command line version</a>.</p>
+  </section>
+</main>
+<footer>
+  <p>By <a href="https://github.com/cagri-yalcin">İbrahim Çağrı Yalçın</a>, developed with Claude (AI). MIT licence.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

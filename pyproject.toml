@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "copyloss"
+description = "What does this copy command leave behind? cp, rsync, scp, tar and zip, checked against the real programs."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Ibrahim Cagri Yalcin" }]
+keywords = ["backup", "rsync", "cp", "tar", "linux"]
+dynamic = ["version"]
+
+[project.scripts]
+copyloss = "copyloss.cli:main"
+
+[project.urls]
+Homepage = "https://cagri-yalcin.github.io/copyloss/"
+Source = "https://github.com/cagri-yalcin/copyloss"
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-cov", "mypy", "ruff"]
+
+[tool.setuptools.dynamic]
+version = { attr = "copyloss.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "PT"]
+ignore = ["S607", "PT018", "SIM115", "E501", "S101", "S103", "S311", "S603", "S108"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
