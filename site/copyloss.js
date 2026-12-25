@@ -450,7 +450,7 @@ export const MEANING = {
   ],
   "time": [
     "the date of a file",
-    "the file is dated at the copy, or up to two seconds off"
+    "the file is dated at the copy, or its date is off by a bit"
   ],
   "fraction": [
     "the fraction of a second in the date",

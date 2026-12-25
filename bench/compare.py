@@ -189,6 +189,11 @@ def run(line: str, root: bool) -> tuple[set[str], str]:
         shutil.rmtree(base)
 
 
+def old_cp() -> bool:
+    said = subprocess.run(["cp", "--version"], capture_output=True, text=True, check=True).stdout
+    return int(said.split("\n")[0].split()[-1].split(".")[0]) < 9
+
+
 def main() -> int:
     if os.geteuid() != 0:
         raise SystemExit("this needs root: it makes files that belong to other people")
@@ -196,6 +201,7 @@ def main() -> int:
     count, seed = (numbers + [40, 1][len(numbers) :])[:2]
     tools = [a for a in sys.argv[1:] if not a.isdigit()] or ["cp", "rsync", "scp", "tar", "zip"]
     wrong = 0
+    old = old_cp()
     for tool in tools:
         rng = random.Random(f"{tool} {seed}")
         tries = [(command(tool, rng), root) for _ in range(count) for root in (True, False)]
@@ -206,6 +212,8 @@ def main() -> int:
                 tries, pool.map(lambda t: run(*t), tries), strict=True
             ):
                 answer = explain(line, root=root)
+                if old and tool == "cp" and answer.lost - lost == {"mode"} and "owner" in line:
+                    answer.lost.discard("mode")  # README, Limits: cp before version 9
                 if answer.nothing:
                     answer.lost = set(folder.look(Path("/nowhere"), Path("/nowhere")))
                 if answer.lost != lost:

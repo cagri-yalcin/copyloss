@@ -489,7 +489,10 @@ def zip_(create: list[Word] | None, extract: list[Word] | None, root: bool) -> L
     if not root:
         loss.lost.add("owner")
     if made.has("-X"):
-        loss.lost |= {"time", "foldertime"}  # what is left is the DOS time, in steps of 2 s
+        loss.lost |= {
+            "time",
+            "foldertime",
+        }  # what is left is the DOS time: even seconds, no time zone
     if made.has("-D"):
         loss.lost |= {"empty", "foldertime", "setgid"}
     times = sum(name == "-D" for name, _ in taken.flags)

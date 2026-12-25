@@ -65,7 +65,7 @@ $ sudo copyloss try 'busybox cp -a {src} {dst}'
 - **`tar --xattrs` on both sides still loses capabilities.** Unpacking puts back `user.*` only; it takes `--xattrs-include='*'` as well.
 - **`cp -a src/* dst` loses `.env`**, though `-a` keeps everything else. The shell's `*` skips names that start with a dot.
 - **`rsync -a … me@host:` does not keep the owner,** even when root runs it here. The account on the other side writes the files.
-- **`zip -X` moves file dates by up to two seconds.** What is left is the DOS date, which counts in steps of two.
+- **`zip -X` changes file dates.** What is left is the DOS date, which knows even seconds only and no time zone. On a machine set to Istanbul time, a file from the winter of 2001 came back a whole hour off.
 
 ## How it is checked
 
@@ -80,12 +80,12 @@ tar    1000 runs, 0 different
 zip    1000 runs, 0 different
 ```
 
-That is Ubuntu 24.04 (coreutils 9.4, rsync 3.2.8, tar 1.35, OpenSSH 9.6, zip 3.0). The same runs with new commands on every push, on Ubuntu 22.04 too. `scp` is the real one with the real SFTP server, joined without a network. The page has its own copy of the rules in JavaScript; a test compares over 20,000 answers of the two.
+That is Ubuntu 24.04 (coreutils 9.4, rsync 3.2.8, tar 1.35, OpenSSH 9.6, zip 3.0). The same runs with new commands on every push, on Ubuntu 22.04 too (its `scp` is left out, see below). `scp` is the real one with the real SFTP server, joined without a network. The page has its own copy of the rules in JavaScript; a test compares over 20,000 answers of the two.
 
 ## Limits
 
 - It counts on Linux on both sides and on a disk that can hold all of this (ext4, xfs, btrfs). FAT, exFAT, NTFS and many network shares lose more.
-- It counts on GNU `cp` and `tar` and on a umask of 022. macOS and BusyBox have programs with the same names that behave differently.
+- It counts on GNU `cp` and `tar` and on a umask of 022. Before version 9, `cp --preserve=ownership` kept the permissions as well; the answer is for the newer one. macOS and BusyBox have programs with the same names that behave differently.
 - An option it does not know (`rsync --chmod`, `tar --transform`) gets no answer instead of a guess.
 - `scp` is counted as OpenSSH 9.0 and later do it, over SFTP; `-O` asks for the old way.
 - Not on the list, because hardly any program keeps them: creation dates, `chattr` flags. SELinux labels are not on it either.

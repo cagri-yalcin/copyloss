@@ -14,7 +14,7 @@ MEANING = {
     "setgid": ("the setgid bit on folders", "new files in a shared folder no longer belong to the group"),
     "owner": ("the owner", "every file belongs to whoever made the copy"),
     "group": ("the group", "every file gets the group of whoever made the copy"),
-    "time": ("the date of a file", "the file is dated at the copy, or up to two seconds off"),
+    "time": ("the date of a file", "the file is dated at the copy, or its date is off by a bit"),
     "fraction": ("the fraction of a second in the date", "the date is cut to whole seconds, so a tool that compares dates can see every file as changed"),
     "foldertime": ("the date of a folder", "every folder is dated at the copy"),
     "acl": ("access lists (ACL)", "people who were let in one by one are locked out, and `ls -l` does not show why"),

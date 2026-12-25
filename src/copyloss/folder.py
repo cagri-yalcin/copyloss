@@ -14,7 +14,7 @@ from pathlib import Path
 ACL = "system.posix_acl_access"
 CAPABILITY = "security.capability"
 NOTE = "user.copyloss"
-WHEN = 981_165_906  # 3 February 2001, 02:05:06 UTC
+WHEN = 981_165_907  # 3 February 2001, 02:05:07 UTC; odd, as zip can round to even seconds
 FRACTION = 123_456_789
 WHEN_NS = WHEN * 1_000_000_000 + FRACTION
 NAME = b"name-\xff"
