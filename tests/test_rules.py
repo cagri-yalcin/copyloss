@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 
 import pytest
 
@@ -120,3 +122,10 @@ def test_try_runs_a_real_command(capsys):
 @linux
 def test_try_with_archive_keeps_all(capsys):
     assert main(["try", "cp -a {src} {dst}"]) == 0
+
+
+@linux
+def test_a_reader_that_stops_early():
+    line = f"{sys.executable} -u -m copyloss 'cp -r a b' | head -1"
+    done = subprocess.run(["bash", "-c", line], capture_output=True, text=True, check=True)
+    assert done.stdout == "cp -r a b\n" and not done.stderr

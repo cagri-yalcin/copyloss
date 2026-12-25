@@ -175,7 +175,12 @@ def main(argv: list[str] | None = None) -> int:
         line = given.command[0].strip()
         if root is None:
             root = line.startswith("sudo ") and not given.user
-        return _explain(line, bool(root), given.inside, given.json)
+        code = _explain(line, bool(root), given.inside, given.json)
+        sys.stdout.flush()
+        return code
+    except BrokenPipeError:  # `copyloss ... | head` has read enough
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 1
     except NotUnderstood as problem:
         print(f"copyloss: {problem}", file=sys.stderr)
         return 2
