@@ -64,7 +64,7 @@ $ sudo copyloss try 'busybox cp -a {src} {dst}'
 
 - **`tar --xattrs` on both sides still loses capabilities.** Unpacking puts back `user.*` only; it takes `--xattrs-include='*'` as well.
 - **`cp -a src/* dst` loses `.env`**, though `-a` keeps everything else. The shell's `*` skips names that start with a dot.
-- **`rsync -a … me@host:` never keeps the owner,** even when root runs it here. The account on the other side writes the files.
+- **`rsync -a … me@host:` does not keep the owner,** even when root runs it here. The account on the other side writes the files.
 - **`zip -X` moves file dates by up to two seconds.** What is left is the DOS date, which counts in steps of two.
 
 ## How it is checked
@@ -80,7 +80,7 @@ tar    1000 runs, 0 different
 zip    1000 runs, 0 different
 ```
 
-That is Ubuntu 24.04 (coreutils 9.4, rsync 3.2.7, tar 1.35, OpenSSH 9.6, zip 3.0). The same runs with new commands on every push, on Ubuntu 22.04 too. `scp` is the real one with the real SFTP server, joined without a network. The page has its own copy of the rules in JavaScript; a test compares over 20,000 answers of the two.
+That is Ubuntu 24.04 (coreutils 9.4, rsync 3.2.8, tar 1.35, OpenSSH 9.6, zip 3.0). The same runs with new commands on every push, on Ubuntu 22.04 too. `scp` is the real one with the real SFTP server, joined without a network. The page has its own copy of the rules in JavaScript; a test compares over 20,000 answers of the two.
 
 ## Limits
 
