@@ -11,8 +11,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import TRAITS, Loss, NotUnderstood, __version__, count, explain, folder
-from .words import BETTER, MEANING, NOTES
+from . import TRAITS, Loss, NotUnderstood, __version__, better, count, explain, folder
+from .words import MEANING, NOTES
 
 
 def _admin() -> bool:
@@ -69,6 +69,7 @@ def _explain(line: str, root: bool, inside: Path | None, as_json: bool) -> int:
             "lost": lost,
             "kept": [] if loss.nothing else [t for t in TRAITS if t not in loss.lost],
             "notes": [NOTES[note] for note in loss.notes],
+            "better": better(line, root)[0],
         }
         if there is not None:
             answer["here"] = {trait: there[trait] for trait in lost}
@@ -79,6 +80,7 @@ def _explain(line: str, root: bool, inside: Path | None, as_json: bool) -> int:
     print(f"{line}\nrun by {who}\n")
     if loss.nothing:
         print(_paint("Nothing useful is copied: ", "31;1") + loss.nothing + ".")
+        print(f"\n{_paint('Better', '32;1')}\n  " + better(line, root)[0].replace("\n", "\n  "))
         return 1
     absent = [trait for trait in lost if there is not None and not there[trait]]
     shown = _told([trait for trait in lost if trait not in absent])
@@ -96,20 +98,15 @@ def _explain(line: str, root: bool, inside: Path | None, as_json: bool) -> int:
         print(f"\n{there['unread']:,} places in {inside} could not be read and are not counted.")
     for note in loss.notes:
         print("\n" + NOTES[note])
-    better = BETTER[loss.tool]
-    if shown and set(lost) != set(better_loss(loss.tool, root)):
+    advice, still = better(line, root)
+    if shown and len(still) < len(lost):
         print(f"\n{_paint('Keeps more', '32;1')}")
-        for part in better.split("\n"):
+        for part in advice.split("\n"):
             print("  " + part)
-        rest = [trait for trait in TRAITS if trait in better_loss(loss.tool, root)]
+        rest = [trait for trait in TRAITS if trait in still]
         if rest:
             print("  still leaves behind: " + ", ".join(MEANING[t][0] for t in rest))
     return 1 if shown or (lost and there is None) else 0
-
-
-def better_loss(tool: str, root: bool) -> set[str]:
-    better = BETTER[tool]
-    return explain(better.replace("\n", " && "), root=root or "sudo" in better).lost
 
 
 def _try(line: str) -> int:
@@ -174,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
             raise NotUnderstood("put the command in quotes: copyloss 'rsync -a src/ dst/'")
         line = given.command[0].strip()
         if root is None:
-            root = line.startswith("sudo ") and not given.user
+            root = False
         code = _explain(line, bool(root), given.inside, given.json)
         sys.stdout.flush()
         return code

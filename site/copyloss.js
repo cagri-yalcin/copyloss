@@ -99,7 +99,10 @@ function options(list, short, long) {
 const unknown = (tool, name) => new NotUnderstood(`${tool}: I cannot answer for ${name}`);
 const fresh = (tool, root) => ({ tool, lost: new Set(), notes: [], nothing: "", root });
 const lose = (loss, ...traits) => traits.forEach((trait) => loss.lost.add(trait));
-const starred = (sources) => sources.some((w) => w.glob && w.text.split("/").at(-1).startsWith("*"));
+const starred = (sources) => {
+  const last = sources.filter((w) => w.glob).map((w) => w.text.split("/").at(-1));
+  return last.some((name) => name.startsWith("*")) && !last.some((name) => name.startsWith("."));
+};
 
 function farSide(given, root, loss) {
   const target = given.operands.at(-1)?.text ?? "";
@@ -164,15 +167,30 @@ const RSYNC_LETTERS = {
 };
 const RSYNC_KNOWN = new Set([...Object.values(RSYNC_LETTERS), "specials"]);
 const RSYNC_QUIET_LETTERS = letters("046BCEFJKMNPRTUWbcefhikmqsuvxyz");
-const RSYNC_VALUE = words("--address --backup-dir --block-size --bwlimit --checksum-choice --compare-dest --compress-choice --compress-level --contimeout --copy-dest --debug --exclude --exclude-from --files-from --filter --iconv --include --include-from --info --link-dest --log-file --log-file-format --max-delete --max-size --min-size --modify-window --out-format --outbuf --partial-dir --password-file --port --remote-option --rsh --rsync-path --skip-compress --sockopts --stop-after --suffix --temp-dir --timeout");
+const RSYNC_VALUE = words("--chown --chmod --address --backup-dir --block-size --bwlimit --checksum-choice --compare-dest --compress-choice --compress-level --contimeout --copy-dest --debug --exclude --exclude-from --files-from --filter --iconv --include --include-from --info --link-dest --log-file --log-file-format --max-delete --max-size --min-size --modify-window --out-format --outbuf --partial-dir --password-file --port --remote-option --rsh --rsync-path --skip-compress --sockopts --stop-after --suffix --temp-dir --timeout");
 const RSYNC_QUIET = words("--8-bit-output --append --append-verify --atimes --backup --blocking-io --checksum --compress --copy-dirlinks --copy-unsafe-links --crtimes --cvs-exclude --delay-updates --devices --executability --force --fsync --fuzzy --human-readable --ignore-errors --ignore-existing --ignore-times --inplace --ipv4 --ipv6 --itemize-changes --keep-dirlinks --mkpath --msgs2stderr --no-compress --no-devices --no-human-readable --no-implied-dirs --no-inc-recursive --no-motd --no-relative --no-whole-file --numeric-ids --old-args --omit-link-times --one-file-system --open-noatime --partial --progress --protect-args --prune-empty-dirs --quiet --relative --remove-source-files --safe-links --secluded-args --size-only --stats --update --verbose --whole-file");
 const RSYNC_SKIPS = words("--cvs-exclude --exclude --exclude-from --files-from --filter --include --include-from --max-size --min-size -C -F -f");
+
+function chosenBy(name, value) {
+  if (name === "--chown") {
+    const at = value.indexOf(":");
+    const user = at < 0 ? value : value.slice(0, at);
+    const group = at < 0 ? "" : value.slice(at + 1);
+    return [...(user ? ["owner", "names"] : []), ...(group ? ["group"] : [])];
+  }
+  return value.split(",").flatMap((part) => {
+    if (!/^[DF]?[0-7]{3}$/.test(part)) throw unknown("rsync", `--chmod=${value}`);
+    if (part[0] !== "F" && part.at(-3) !== "7") throw unknown("rsync", `--chmod=${value}, which locks the folders`);
+    return [...(part[0] === "D" ? [] : ["mode", "setuid", "acl"]), ...(part[0] === "F" ? [] : ["setgid"])];
+  });
+}
 
 function rsync(list, root) {
   const given = options(list, "efBTM", RSYNC_VALUE);
   const loss = fresh("rsync", root);
   root = farSide(given, root, loss);
   const on = {};
+  const chosen = [];
   for (const [name, value] of given.flags) {
     const bare = name.slice(name.startsWith("--") ? 2 : 1);
     const off = name.startsWith("--no-") ? name.slice(5) : "";
@@ -184,6 +202,7 @@ function rsync(list, root) {
     else if (RSYNC_KNOWN.has(off)) on[off] = false;
     else if (name.startsWith("--") && RSYNC_KNOWN.has(bare)) on[bare] = true;
     else if (!name.startsWith("--") && bare in RSYNC_LETTERS) on[RSYNC_LETTERS[bare]] = true;
+    else if (name === "--chown" || name === "--chmod") chosen.push(...chosenBy(name, value));
     else if (name.startsWith("--delete") || RSYNC_QUIET.has(name) || RSYNC_VALUE.has(name)) { /* changes nothing here */ }
     else if (name.startsWith("--") || !RSYNC_QUIET_LETTERS.has(bare)) throw unknown("rsync", name + (value ? `=${value}` : ""));
     if (name === "--acls" || name === "-A") on.perms = true;
@@ -211,6 +230,11 @@ function rsync(list, root) {
   if (!on.sparse) lose(loss, "sparse");
   if (!on.specials) lose(loss, "pipe");
   if (given.has("-m", "--prune-empty-dirs")) lose(loss, "empty");
+  if (chosen.length) {
+    if (chosen.includes("names") && !given.has("--numeric-ids")) lose(loss, "acl");
+    lose(loss, ...chosen.filter((trait) => trait !== "names"));
+    loss.notes.push("chosen");
+  }
   return loss;
 }
 
@@ -250,6 +274,10 @@ function match(pattern, name) {
   return !!name && (pattern[0] === "?" || pattern[0] === name[0]) && match(pattern.slice(1), name.slice(1));
 }
 
+const PACKERS = words("-z -j -J -I --gzip --bzip2 --xz --zstd --lzma --lz4 --lzop --use-compress-program");
+const throughPipe = (given) => (given.values("-f", "--file").at(-1) ?? "-") === "-";
+const packs = (given) => given.flags.some(([name]) => PACKERS.has(name));
+
 function tarSide(list) {
   let all = list;
   if (all.length && !all[0].text.startsWith("-")) {
@@ -268,6 +296,7 @@ function tarSide(list) {
 }
 
 function tar(create, extract, root) {
+  const both = Boolean(create?.length && extract?.length);
   const loss = fresh("tar", root);
   if (!create) { create = [{ text: "-cf" }, { text: "a.tar" }, { text: "folder" }]; loss.notes.push("assumed-tar-create"); }
   if (!extract) { extract = [{ text: "-xf" }, { text: "a.tar" }]; loss.notes.push("assumed-tar-extract"); }
@@ -282,6 +311,10 @@ function tar(create, extract, root) {
     return side;
   };
   const made = read(create), taken = read(extract);
+  if (both && throughPipe(made.given) && throughPipe(taken.given) && packs(made.given) && !packs(taken.given)) {
+    loss.nothing = "from a pipe, tar does not unpack a compressed archive without -z or the like";
+    return loss;
+  }
   let form = "gnu", follow = false, hard = false, sparse = false;
   for (const [name, value] of made.given.flags) {
     if (["-H", "--format", "--posix", "--old-archive", "--portability", "-o"].includes(name)) {
@@ -371,39 +404,136 @@ function zip(create, extract, root) {
 }
 
 // the line
-const BEFORE = words("sudo time nice ionice nohup env command exec doas");
+const TOOLS = words("cp rsync scp tar gtar zip unzip");
+const BEFORE = words("time nice ionice nohup env command exec");
+const SHELL = words("do then else elif if while until ! {");
+const SSH_VALUE = "BbcDEeFIiJLlmOoPpQRSWw";
+const CRON = /^(?:[0-9*][0-9*,/-]*|[A-Za-z]{3}([,-][A-Za-z]{3})*)$/;
+const base = (word) => word.text.split("/").at(-1);
 
-function bare(list) {
-  const rest = [...list];
-  while (rest.length) {
-    const t = rest[0].text;
-    if (BEFORE.has(t.split("/").at(-1))) {
-      rest.shift();
-      while (rest.length && rest[0].text.startsWith("-")) {
-        if (["-n", "-u", "-c", "-g"].includes(rest.shift().text) && rest.length) rest.shift();
-      }
-    } else if (t.includes("=") && !t.startsWith("-") && !t.split("=")[0].includes("/")) rest.shift();
-    else return [t.split("/").at(-1), rest.slice(1)];
+function withoutTime(list) {
+  let rest;
+  if (list[0].text.startsWith("@") && list.length > 1) rest = list.slice(1);
+  else if (list.length > 5 && /^[0-9*]/.test(list[0].text) && list.slice(0, 5).every((w) => CRON.test(w.text))) rest = list.slice(5);
+  else return [list, null];
+  if (rest.length > 1 && !TOOLS.has(base(rest[0])) && TOOLS.has(base(rest[1]))) return [rest.slice(1), rest[0].text === "root"];
+  return [rest, null];
+}
+
+// [name, words, does root run it (null: not said), why]
+function commands(line) {
+  const out = [];
+  const prompt = /^\s*([$#%>])\s+(?=(\S+))/.exec(line);
+  let asked = null;
+  if (prompt && (prompt[1] !== "#" || TOOLS.has(prompt[2].split("/").at(-1)) || prompt[2].split("/").at(-1) === "sudo")) {
+    line = line.slice(prompt[0].length);
+    asked = prompt[1] === "#" ? true : null;
   }
-  return ["", []];
+  for (const all of split(line)) {
+    let [rest, root] = withoutTime(all);
+    root ??= asked;
+    let why = "", name = "";
+    while (rest.length) {
+      const t = rest[0].text;
+      name = base(rest[0]);
+      if (name === "sudo" || name === "doas") {
+        root = true; why = "sudo";
+        rest = rest.slice(1);
+        while (rest.length && rest[0].text.startsWith("-")) {
+          const flag = rest[0].text;
+          rest = rest.slice(1);
+          if (["-u", "--user", "-g", "-C", "-p"].includes(flag) && rest.length) {
+            if (flag === "-u" || flag === "--user") { root = rest[0].text === "root"; why = root ? "sudo" : ""; }
+            rest = rest.slice(1);
+          }
+        }
+      } else if (BEFORE.has(name)) {
+        rest = rest.slice(1);
+        while (rest.length && rest[0].text.startsWith("-")) {
+          const flag = rest[0].text;
+          rest = rest.slice(1);
+          if (["-n", "-u", "-c", "-g"].includes(flag)) rest = rest.slice(1);
+        }
+      } else if (SHELL.has(t) || (t.includes("=") && !t.startsWith("-") && !t.split("=")[0].includes("/"))) {
+        rest = rest.slice(1);
+      } else break;
+    }
+    if (!rest.length) continue;
+    rest = rest.slice(1);
+    if (name !== "ssh") { out.push([name, rest, root, why]); continue; }
+    let user = "";
+    while (rest.length && rest[0].text.startsWith("-")) {
+      const flag = rest[0].text;
+      rest = rest.slice(1);
+      if (SSH_VALUE.includes(flag.at(-1)) && rest.length) {
+        if (flag === "-l") user = rest[0].text;
+        rest = rest.slice(1);
+      }
+    }
+    if (rest.length < 2) continue;
+    const host = rest[0].text;
+    if (host.includes("@")) user = host.slice(0, host.lastIndexOf("@"));
+    for (const inner of commands(rest.slice(1).map((w) => w.text).join(" "))) {
+      if (inner[2] === null && user) { inner[2] = user === "root"; inner[3] = user === "root" ? "far-root" : "far-user"; }
+      out.push(inner);
+    }
+  }
+  return out;
 }
 
 export function explain(line, root = true) {
   const pack = {};
-  for (const list of split(line)) {
-    const [name, rest] = bare(list);
-    const first = !Object.keys(pack).length;
-    if (name === "cp" && first) return cp(rest, root);
-    if (name === "rsync" && first) return rsync(rest, root);
-    if (name === "scp" && first) return scp(rest, root);
+  const told = (loss, why) => {
+    if (why && !loss.notes.some((note) => note.startsWith("far-"))) loss.notes.push(why);
+    return loss;
+  };
+  for (const [name, rest, who, why] of commands(line)) {
+    const alone = name === "cp" ? cp : name === "rsync" ? rsync : name === "scp" ? scp : null;
+    if (alone && !Object.keys(pack).length) return told(alone(rest, who ?? root), why);
     if (name === "tar" || name === "gtar") {
       const [side] = tarSide(rest);
-      if (side) pack["tar " + side] ??= rest;
-    } else if (name === "zip" || name === "unzip") pack[name] ??= rest;
+      if (side) pack["tar " + side] ??= [rest, who, why];
+    } else if (name === "zip" || name === "unzip") pack[name] ??= [rest, who, why];
   }
-  if (pack["tar create"] || pack["tar extract"]) return tar(pack["tar create"], pack["tar extract"], root);
-  if (pack.zip || pack.unzip) return zip(pack.zip, pack.unzip, root);
+  for (const [first, second, tool] of [["tar create", "tar extract", tar], ["zip", "unzip", zip]]) {
+    const made = pack[first], taken = pack[second];
+    if (!made && !taken) continue;
+    const [, who, why] = taken ?? made; // whoever unpacks counts
+    return told(tool(made?.[0], taken?.[0], who ?? root), why);
+  }
   throw new NotUnderstood("I see no cp, rsync, scp, tar or zip in it");
+}
+
+function corrected(line, tool, hidden) {
+  const [keep, drop] = tool === "rsync" ? ["aHAXS", "rlptgoDaHAXS"] : ["a", "rRpda"];
+  line = line.trim().replace(/^\s*[$#%>]\s+/, "");
+  const found = new RegExp(`(^|[\\s;&|/\\\\(])${tool}(?:\\s+-([A-Za-z]+)(?=\\s))?(?=\\s)`).exec(line);
+  if (!found) return line;
+  const rest = [...(found[2] ?? "")].filter((letter) => !drop.includes(letter)).join("");
+  let tail = line.slice(found.index + found[0].length);
+  // `src/*` misses hidden files; `src/.` is the same folder with them
+  if (hidden) {
+    tail = tail.replace(/(?<=\/)\*(?=\s)/g, tool === "cp" ? "." : "");
+    tail = tail.replace(/(?<=\s)\*(?=\s)/g, tool === "cp" ? "." : "./");
+  }
+  return `${line.slice(0, found.index + found[1].length)}${tool} -${keep}${rest}${tail}`;
+}
+
+// A command that keeps more, and what it still loses.
+export function better(line, root = true) {
+  const loss = explain(line, root);
+  const pattern = BETTER[loss.tool];
+  const best = explain(pattern.replace("\n", " && "), loss.root).lost;
+  if (loss.tool === "cp" || loss.tool === "rsync") {
+    const own = corrected(line, loss.tool, loss.lost.has("hidden"));
+    try {
+      const now = explain(own, root);
+      if (!now.nothing && now.tool === loss.tool && [...now.lost].every((trait) => best.has(trait))) return [own, now.lost];
+    } catch (problem) {
+      if (!(problem instanceof NotUnderstood)) throw problem;
+    }
+  }
+  return [pattern, best];
 }
 
 // what a person reads, from src/copyloss/words.py
@@ -494,6 +624,8 @@ export const BETTER = {
 };
 export const NOTES = {
   "skips": "What your --exclude or --include leaves out comes on top of this.",
+  "sudo": "Counted as root, because of the sudo.",
+  "chosen": "What --chown and --chmod set is counted as lost: it is no longer as it was in SRC.",
   "far-user": "The files are written by the account in front of the @, and that one is not root.",
   "far-root": "The files are written by root on the other side.",
   "assumed-tar-extract": "You gave no command that unpacks, so this counts on `tar -xf a.tar`.",

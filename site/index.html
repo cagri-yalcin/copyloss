@@ -20,7 +20,7 @@
   <h1>What does your copy command leave behind?</h1>
 
   <form id="ask">
-    <label for="line">Paste a <code>cp</code>, <code>rsync</code>, <code>scp</code>, <code>tar</code> or <code>zip</code> command</label>
+    <label for="line">Paste a <code>cp</code>, <code>rsync</code>, <code>scp</code>, <code>tar</code> or <code>zip</code> command, as you use it</label>
     <input id="line" value="rsync -a photos/ /backup/photos/" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="answer">
     <fieldset>
       <legend>Run by</legend>
@@ -38,6 +38,7 @@
     </div>
   </form>
 
+  <noscript><p>This page works the answer out in your browser and needs JavaScript for it.</p></noscript>
   <p id="answer" role="status"></p>
 
   <div class="sheets" id="sheets">

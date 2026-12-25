@@ -27,7 +27,11 @@ def _unknown(tool: str, name: str) -> NotUnderstood:
 
 
 def _glob(sources: list[Word]) -> bool:
-    return any(word.glob and word.text.rsplit("/", 1)[-1].startswith("*") for word in sources)
+    """Do the sources hold a * and nothing that takes the hidden files along, like .* does?"""
+    last = [word.text.rsplit("/", 1)[-1] for word in sources if word.glob]
+    return any(name.startswith("*") for name in last) and not any(
+        name.startswith(".") for name in last
+    )
 
 
 def _far_side(given: Options, root: bool, loss: Loss) -> bool:
@@ -140,7 +144,7 @@ _RSYNC_VALUE = (
     "--link-dest", "--compare-dest", "--copy-dest", "--max-size", "--min-size", "--rsync-path",
     "--password-file", "--info", "--debug", "--out-format", "--block-size", "--contimeout",
     "--max-delete", "--modify-window", "--stop-after", "--checksum-choice", "--remote-option",
-    "--sockopts", "--address", "--log-file-format", "--skip-compress", "--outbuf", "--iconv",
+    "--chown", "--chmod", "--sockopts", "--address", "--log-file-format", "--skip-compress", "--outbuf", "--iconv",
 )  # fmt: skip
 _RSYNC_QUIET = {
     "--verbose", "--quiet", "--compress", "--human-readable", "--partial", "--progress",
@@ -161,11 +165,32 @@ _RSYNC_SKIPS = {
 }  # fmt: skip
 
 
+def _chosen(name: str, value: str) -> set[str]:
+    """What --chown and --chmod put something else in the place of."""
+    if name == "--chown":
+        user, _, group = value.partition(":")
+        # the people named in access lists are renamed along with the owner
+        return ({"owner", "names"} if user else set()) | ({"group"} if group else set())
+    out: set[str] = set()
+    for part in value.split(","):
+        digits = part.lstrip("DF")
+        if len(part) - len(digits) > 1 or len(digits) != 3 or not set(digits) <= set("01234567"):
+            raise _unknown("rsync", f"--chmod={value}")
+        if not part.startswith("D"):
+            out |= {"mode", "setuid", "acl"}
+        if not part.startswith("F"):
+            if digits[0] != "7":
+                raise _unknown("rsync", f"--chmod={value}, which locks the folders")
+            out.add("setgid")
+    return out
+
+
 def rsync(words: list[Word], root: bool) -> Loss:
     given = options(words, "efBTM", _RSYNC_VALUE)
     loss = Loss("rsync", root=root)
     root = _far_side(given, root, loss)
     on: dict[str, bool] = {}
+    chosen: set[str] = set()
     archive = ("recursive", "links", "perms", "times", "group", "owner", "specials")
     for name, value in given.flags:
         if name in ("-a", "--archive"):
@@ -184,6 +209,8 @@ def rsync(words: list[Word], root: bool) -> Loss:
             on[_RSYNC_LETTERS[name[1:]]] = True
         elif name.startswith("--delete"):
             pass
+        elif name in ("--chown", "--chmod"):
+            chosen |= _chosen(name, value)
         elif name in _RSYNC_QUIET or name in _RSYNC_VALUE:
             pass
         elif not name.startswith("--") and name[1:] in _RSYNC_QUIET_LETTERS:
@@ -232,6 +259,11 @@ def rsync(words: list[Word], root: bool) -> Loss:
         loss.lost.add("pipe")
     if given.has("-m", "--prune-empty-dirs"):
         loss.lost.add("empty")
+    if chosen:
+        if "names" in chosen and not given.has("--numeric-ids"):
+            chosen.add("acl")
+        loss.lost |= chosen - {"names"}
+        loss.notes.append("chosen")
     return loss
 
 
@@ -300,6 +332,16 @@ def _match(pattern: str, name: str) -> bool:
     return bool(name) and pattern[0] in ("?", name[0]) and _match(pattern[1:], name[1:])
 
 
+_PACKERS = {
+    "-z", "-j", "-J", "-I", "--gzip", "--bzip2", "--xz", "--zstd", "--lzma", "--lz4", "--lzop",
+    "--use-compress-program",
+}  # fmt: skip
+
+
+def _through_a_pipe(given: Options) -> bool:
+    return (given.values("-f", "--file") or ["-"])[-1] == "-"
+
+
 def _tar_side(words: list[Word]) -> tuple[str, Options]:
     """Which side a tar command is, with the letters of `tar czf` read as options."""
     words = list(words)
@@ -334,6 +376,18 @@ def tar(create: list[Word] | None, extract: list[Word] | None, root: bool) -> Lo
             else:
                 loss.notes.append("assumed-tar-create")
         sides[side] = _tar_side(words)[1]
+
+    if (
+        create
+        and extract
+        and all(_through_a_pipe(given) for given in sides.values())
+        and sides[_CREATE].has(*_PACKERS)
+        and not sides[_EXTRACT].has(*_PACKERS)
+    ):
+        loss.nothing = (
+            "from a pipe, tar does not unpack a compressed archive without -z or the like"
+        )
+        return loss
 
     acl: dict[str, bool] = {}
     xattr: dict[str, bool] = {}

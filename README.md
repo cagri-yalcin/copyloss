@@ -31,7 +31,7 @@ Left behind (5)
       a disk image or database file that takes 1 GB can take its full 100 GB
 
 Keeps more
-  rsync -aHAXS SRC/ DST/
+  rsync -aHAXS src/ /backup/src/
 ```
 
 ## Install
@@ -44,10 +44,12 @@ $ pipx install git+https://github.com/cagri-yalcin/copyloss
 
 ## Use
 
+Paste the line as it is: with `sudo`, out of a crontab, or as `tar … | ssh host tar …`. Where it can, CopyLoss gives your own command back, corrected.
+
 | | |
 |---|---|
 | `copyloss 'COMMAND'` | what the command loses |
-| `copyloss --user 'COMMAND'` | the same, run by an ordinary user (`--root` for root) |
+| `copyloss --user 'COMMAND'` | the same, run by an ordinary user (`--root` for root; a `sudo` in the command counts too) |
 | `copyloss --in /srv 'COMMAND'` | how many files in `/srv` that touches; no file is opened |
 | `copyloss try 'COMMAND {src} {dst}'` | runs **any** command on a small sample folder and looks at the copy |
 | `copyloss --json 'COMMAND'` | for scripts |
@@ -72,7 +74,7 @@ $ sudo copyloss try 'busybox cp -a {src} {dst}'
 The rules were not copied from manuals. `bench/compare.py` makes a folder with one of each of the 19 things, writes random commands, runs the real programs as root and as an ordinary user, looks at every copy, and compares that with what CopyLoss said.
 
 ```console
-$ sudo python bench/compare.py 500 20261226
+$ sudo python bench/compare.py 500 20261227
 cp     1000 runs, 0 different
 rsync  1000 runs, 0 different
 scp    1000 runs, 0 different
@@ -86,7 +88,7 @@ That is Ubuntu 24.04 (coreutils 9.4, rsync 3.2.8, tar 1.35, OpenSSH 9.6, zip 3.0
 
 - It counts on Linux on both sides and on a disk that can hold all of this (ext4, xfs, btrfs). FAT, exFAT, NTFS and many network shares lose more.
 - It counts on GNU `cp` and `tar` and on a umask of 022. Before version 9, `cp --preserve=ownership` kept the permissions as well; the answer is for the newer one. macOS and BusyBox have programs with the same names that behave differently.
-- An option it does not know (`rsync --chmod`, `tar --transform`) gets no answer instead of a guess.
+- An option it does not know (`cp --copy-contents`, `tar --transform`) gets no answer instead of a guess.
 - `scp` is counted as OpenSSH 9.0 and later do it, over SFTP; `-O` asks for the old way.
 - Not on the list, because hardly any program keeps them: creation dates, `chattr` flags. SELinux labels are not on it either.
 - What `--exclude` leaves out is mentioned, not worked out.

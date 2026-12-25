@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from copyloss import TRAITS, NotUnderstood, explain
+from copyloss import TRAITS, NotUnderstood, better, explain
 from copyloss.words import BETTER, MEANING, NOTES
 
 HERE = Path(__file__).parent
@@ -40,22 +40,26 @@ def python(line: str, root: bool) -> dict[str, object]:
     return {
         "tool": loss.tool, "lost": sorted(loss.lost), "notes": loss.notes,
         "nothing": loss.nothing, "root": loss.root,
+        "better": better(line, root)[0], "still": sorted(better(line, root)[1]),
     }  # fmt: skip
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
 def test_the_page_says_the_same():
     rng = random.Random(7)
-    lines = ODD + [
-        command(t, rng) for t in ("cp", "rsync", "scp", "tar", "zip") for _ in range(2000)
-    ]
+    lines = (
+        ODD
+        + (HERE / "typed.txt").read_text().splitlines()
+        + [command(t, rng) for t in ("cp", "rsync", "scp", "tar", "zip") for _ in range(2000)]
+    )
     asked = [(line, root) for line in lines for root in (True, False)]
     script = f"""
-      import {{ explain, NotUnderstood, TRAITS, MEANING, BETTER, NOTES }} from "{(HERE.parent / "site/copyloss.js").as_uri()}";
+      import {{ better, explain, NotUnderstood, TRAITS, MEANING, BETTER, NOTES }} from "{(HERE.parent / "site/copyloss.js").as_uri()}";
       let text = ""; for await (const part of process.stdin) text += part;
       const answer = JSON.parse(text).map(([line, root]) => {{
         try {{ const l = explain(line, root);
-          return {{ tool: l.tool, lost: [...l.lost].sort(), notes: l.notes, nothing: l.nothing, root: l.root }};
+          return {{ tool: l.tool, lost: [...l.lost].sort(), notes: l.notes, nothing: l.nothing, root: l.root,
+            better: better(line, root)[0], still: [...better(line, root)[1]].sort() }};
         }} catch (e) {{ if (!(e instanceof NotUnderstood)) throw e; return {{ problem: e.message }}; }}
       }});
       console.log(JSON.stringify({{ answer, TRAITS, MEANING, BETTER, NOTES }}));

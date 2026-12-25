@@ -19,7 +19,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-from copyloss import explain, folder  # noqa: E402
+from copyloss import better, explain, folder  # noqa: E402
 
 PERSON = (1000, 1000, 2000)
 AS_PERSON = ["setpriv", "--reuid=1000", "--regid=1000", "--groups=2000"]
@@ -88,11 +88,15 @@ def command(tool: str, rng: random.Random) -> str:
                 "--partial",
                 "--no-D",
                 "--exclude=nothing-here",
+                rng.choice(["--chown=40001:40002", "--chown=:40002", "--chown=40001"]),
+                "--chmod=D755,F644",
+                "--chmod=750",
+                "--chmod=F755",
                 "-e ssh",
             ],
             3,
         )
-        source = " ../src/* out/" if rng.random() < 0.1 else " ../src/ out/"
+        source = " ../src/* out/" if rng.random() < 0.15 else " ../src/ out/"
         return "rsync " + " ".join(filter(None, words)) + source
     if tool == "scp":
         words = [bundle(rng, "pqCO", "r")]
@@ -139,7 +143,6 @@ def command(tool: str, rng: random.Random) -> str:
             4,
         )
         if rng.random() < 0.2:
-            made = [m for m in made if m != "-z"]  # tar does not unpack that from a pipe
             return (
                 "mkdir out; tar "
                 + " ".join(["-cf -", *made, "-C ../src ."])
@@ -160,6 +163,12 @@ def command(tool: str, rng: random.Random) -> str:
             + " a.zip -d out"
         )
     raise SystemExit(f"no such tool: {tool}")
+
+
+def also_better(line: str) -> str:
+    """The corrected command in place of the first one, to see that it keeps what we promise."""
+    own = better(line)[0]
+    return line if "SRC" in own else own
 
 
 def run(line: str, root: bool) -> tuple[set[str], str]:
@@ -204,7 +213,9 @@ def main() -> int:
     old = old_cp()
     for tool in tools:
         rng = random.Random(f"{tool} {seed}")
-        tries = [(command(tool, rng), root) for _ in range(count) for root in (True, False)]
+        lines = [command(tool, rng) for _ in range(count)]
+        lines = [also_better(line) if n % 4 == 3 else line for n, line in enumerate(lines)]
+        tries = [(line, root) for line in lines for root in (True, False)]
         apart: collections.Counter[str] = collections.Counter()
         shown = 0
         with concurrent.futures.ThreadPoolExecutor(os.cpu_count() or 2) as pool:

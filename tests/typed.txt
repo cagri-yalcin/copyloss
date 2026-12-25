@@ -1,0 +1,56 @@
+rsync -avzP /var/www/ user@1.2.3.4:/var/www/
+rsync -avh --progress --delete /home/ /mnt/backup/home/
+rsync -aAXv --exclude={"/dev/*","/proc/*","/sys/*"} / /mnt/backup
+rsync -avz -e "ssh -p 2222 -i ~/.ssh/key" src/ user@host:/dst/
+rsync -av --chown=www-data:www-data --chmod=D755,F644 site/ /var/www/site/
+rsync -rtvu --delete src/ dst/
+rsync -a --info=progress2 --no-owner --no-group src/ dst/
+rsync --archive --hard-links --acls --xattrs src/ dst/
+rsync -avz --rsync-path="sudo rsync" src/ me@host:/etc/
+sudo rsync -aHAX / /mnt/
+rsync -a --link-dest=../yesterday src/ today/
+rsync -a rsync://host/module/ dst/
+rsync -a "$SRC/" "$DST/"
+cp -avr /home/me /backup
+cp -r * /backup/
+cp -a src/. dst/
+cp -a src/* src/.* dst/
+cp -Rfp a b
+cp -r --reflink=auto a b
+cp -r a $(pwd)/backup
+cp -r a backup-`date +%F`
+cp -rup a b
+sudo cp -a a b
+sudo -u bob cp -a a b
+tar -czvf backup-$(date +%F).tar.gz /etc
+tar -cvpzf /backup.tar.gz --exclude=/backup.tar.gz --one-file-system /
+tar czf - dir | ssh me@host "tar xzf - -C /dst"
+tar cf - . | (cd /dst && tar xpf -)
+tar -C /src -cf - . | tar -C /dst -xf -
+tar xvzf a.tgz -C /
+sudo tar -xpzf /backup.tar.gz -C / --numeric-owner
+tar --create --gzip --file=a.tgz dir
+tar -cJf a.tar.xz --exclude-vcs dir
+tar -I zstd -cf a.tar.zst dir
+tar -zcf a.tgz -T list.txt
+tar czf a.tgz --transform 's/a/b/' dir
+tar rvf a.tar dir
+scp -r dir user@host:~/
+scp -i key.pem -r dir ubuntu@host:/srv
+scp -rCp -o StrictHostKeyChecking=no dir host:/x
+scp -r user@host:/srv dir
+zip -r a.zip . -x "*.git*" "node_modules/*"
+zip -9 -r a.zip dir
+zip -er a.zip dir
+zip -r9 a.zip dir && unzip -q a.zip -d out
+unzip -o a.zip
+mv a b
+docker cp a c:/b
+find . -name '*.txt' -exec cp {} /x \;
+for d in a b; do cp -r $d /x; done
+if cp -a a b; then echo ok; fi
+0 3 * * * rsync -a /srv/ /backup/
+0 3 * * * root /usr/bin/rsync -a /srv/ /backup/ >> /var/log/b.log 2>&1
+\cp -r a b
+$ cp -r a b
+# cp -r a b

@@ -10,7 +10,7 @@ import sys
 
 import pytest
 
-from copyloss import TRAITS, NotUnderstood, count, explain, folder
+from copyloss import TRAITS, NotUnderstood, better, count, explain, folder
 from copyloss.cli import main
 from copyloss.words import BETTER
 
@@ -44,7 +44,47 @@ def test_tar_needs_the_option_on_both_sides():
 
 def test_the_command_is_found_in_a_line():
     assert explain("cd /x && sudo nice -n 19 rsync -a a b >/dev/null 2>&1").tool == "rsync"
-    assert explain("tar c a | ssh me@host 'tar x'").notes == ["assumed-tar-extract"]
+    assert explain("0 3 * * * root /usr/bin/rsync -a a/ b/ >> /log 2>&1", root=False).root
+    assert explain("for d in a b; do cp -r $d /x; done").tool == "cp"
+    assert explain("$ cp -r a b").tool == "cp"
+    assert explain("# nightly\ncp -a a b").lost == set()
+
+
+def test_who_runs_it_is_read_from_the_line():
+    assert explain("sudo cp -a a b", root=False).lost == set()
+    assert explain("sudo cp -a a b", root=False).notes == ["sudo"]
+    assert "owner" in explain("sudo -u bob cp -a a b", root=True).lost
+    assert "owner" in explain("tar cf - a | ssh me@host 'tar xf -'", root=True).lost
+    assert "owner" not in explain("tar cf - a | ssh me@host 'sudo tar xf -'", root=False).lost
+    assert "owner" not in explain("tar cf - a | sudo tar xf -", root=False).lost
+
+
+def test_tar_does_not_unpack_everything_from_a_pipe():
+    assert explain("tar czf - a | ssh host tar xf -").nothing
+    assert not explain("tar czf - a | ssh host tar xzf -").nothing
+    assert not explain("tar czf a.tgz a && tar xf a.tgz").nothing
+
+
+def test_chown_and_chmod_replace_what_was_there():
+    assert {"owner", "group"} <= explain("rsync -a --chown=www:www a b").lost
+    assert explain("rsync -aHAXS --chmod=D755,F644 a b").lost == {"mode", "setuid", "setgid", "acl"}
+
+
+@pytest.mark.parametrize(
+    ("line", "own"),
+    [
+        ("rsync -avz src/ me@host:/b/", "rsync -aHAXSvz src/ me@host:/b/"),
+        ("cp -r src/* dst/", "cp -a src/. dst/"),
+        ("rsync -a src/* dst/", "rsync -aHAXS src/ dst/"),
+        ("cp -rv 'a b' c", "cp -av 'a b' c"),
+        ("0 3 * * * rsync -a * /b", "0 3 * * * rsync -aHAXS ./ /b"),
+        ("cp a b", "cp -a a b"),
+        ("rsync -a --no-perms a/ b/", BETTER["rsync"]),
+        ("scp -r a h:b", BETTER["scp"]),
+    ],
+)
+def test_the_command_is_corrected(line, own):
+    assert better(line)[0] == own
 
 
 @pytest.mark.parametrize(
@@ -55,7 +95,16 @@ def test_commands_that_copy_no_folder(line):
 
 
 @pytest.mark.parametrize(
-    "line", ["", "ls", "rsync --chmod=D755 -a a b", "cp -Z a b", "cp 'a", "tar tf a"]
+    "line",
+    [
+        "",
+        "ls",
+        "rsync --chmod=u+w -a a b",
+        "rsync --chmod=600 -a a b",
+        "cp -Z a b",
+        "cp 'a",
+        "tar tf a",
+    ],
 )
 def test_no_answer_is_better_than_a_guess(line):
     with pytest.raises(NotUnderstood):
@@ -70,7 +119,7 @@ def test_the_advice_is_better(tool):
 def test_command_line(capsys, tmp_path):
     assert main(["--root", "rsync -a a/ b/"]) == 1
     said = capsys.readouterr().out
-    assert "Left behind (5)" in said and "rsync -aHAXS SRC/ DST/" in said
+    assert "Left behind (5)" in said and "rsync -aHAXS a/ b/" in said
     assert main(["--root", "cp -a a b"]) == 0
     assert "Nothing on the list is left behind." in capsys.readouterr().out
     assert main(["cp", "x"]) == 2

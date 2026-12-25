@@ -32,7 +32,7 @@ def use(page: Page, address: str) -> None:
     answer = page.locator("#answer")
     page.goto(address)
     expect(answer).to_contain_text("5 things do not arrive")
-    expect(page.locator("#command")).to_have_text("rsync -aHAXS SRC/ DST/")
+    expect(page.locator("#command")).to_have_text("rsync -aHAXS photos/ /backup/photos/")
     expect(page.locator("#others tbody tr")).to_have_count(7)
 
     page.get_by_role("button", name="cp -a src/* dst").click()
@@ -45,6 +45,11 @@ def use(page: Page, address: str) -> None:
 
     page.get_by_label("an ordinary user").check()
     expect(answer).to_contain_text("the owner, capabilities")
+    page.fill("#line", "sudo cp -a src dst")
+    expect(answer).to_have_text("Everything on the list arrives.")
+    expect(page.locator("#notes")).to_contain_text("because of the sudo")
+    page.fill("#line", "cp -r src/* dst")
+    expect(page.locator("#command")).to_have_text("cp -a src/. dst")
     page.fill("#line", "tar czf a.tgz src")
     expect(page.locator("#notes")).to_contain_text("tar -xf a.tar")
     page.fill("#line", "rsync --chmod=<img src=x> -a a b")

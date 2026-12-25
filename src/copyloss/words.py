@@ -25,6 +25,7 @@ MEANING = {
     "name": ("names that are not UTF-8", "the file arrives under another name"),
 }  # fmt: skip
 
+# The page and the command line first try to correct the command itself, see better()
 BETTER = {
     "cp": "cp -a SRC DST",
     "rsync": "rsync -aHAXS SRC/ DST/",
@@ -37,6 +38,8 @@ BETTER = {
 
 NOTES = {
     "skips": "What your --exclude or --include leaves out comes on top of this.",
+    "sudo": "Counted as root, because of the sudo.",
+    "chosen": "What --chown and --chmod set is counted as lost: it is no longer as it was in SRC.",
     "far-user": "The files are written by the account in front of the @, and that one is not root.",
     "far-root": "The files are written by root on the other side.",
     "assumed-tar-extract": "You gave no command that unpacks, so this counts on `tar -xf a.tar`.",

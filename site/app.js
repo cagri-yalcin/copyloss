@@ -1,4 +1,4 @@
-import { BETTER, MEANING, NOTES, NotUnderstood, TRAITS, explain } from "./copyloss.js";
+import { MEANING, NOTES, NotUnderstood, TRAITS, better, explain } from "./copyloss.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -125,10 +125,10 @@ function show() {
     return li;
   }));
   $("told").hidden ||= !lost.length && !loss.notes.length;
-  const best = explain(BETTER[loss.tool].replace("\n", " && "), loss.root || BETTER[loss.tool].includes("sudo"));
-  const rest = TRAITS.filter((trait) => best.lost.has(trait));
+  const [advice, still] = better(line, root);
+  const rest = TRAITS.filter((trait) => still.has(trait));
   $("better").hidden = !loss.nothing && rest.length >= loss.lost.size;
-  $("command").textContent = BETTER[loss.tool];
+  $("command").textContent = advice;
   $("rest").textContent = rest.length ? `Still lost: ${names(rest)}. Only root can bring those over.` : "Nothing on the list is lost with it.";
 }
 
